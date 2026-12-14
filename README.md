@@ -48,14 +48,18 @@ xattr -dr com.apple.quarantine ~/Downloads/Markdown.Viewer.dmg
 
 then open it and run `Setup.command` as usual. (If it is already blocked: System Settings → Privacy & Security → "Open Anyway".)
 
-## Testing on Windows
+## Windows app
 
-The macOS shell can't run on Windows, but the renderer is shared. In the `windows/` folder:
+The Windows version is a small standalone **`Markdown Viewer.exe`**. It reuses the same HTML renderer as macOS and opens it in an app-style Microsoft Edge window. It does not bundle Electron, WebView2, .NET, or a browser runtime; Microsoft Edge must be installed.
 
-1. Download the repo zip and unzip it.
-2. Drag any `.md` file onto **`windows/Markdown Viewer.cmd`**.
+1. Download **`Markdown Viewer.exe`** from the [latest release](https://github.com/ltmuzza777-source/markdown-viewer/releases/latest).
+2. Put it somewhere you intend to keep it before running it. Windows remembers the executable's location for file associations.
+3. Run it once. It registers Markdown Viewer for the current Windows user and opens a native file picker.
+4. To make it the default, open **Settings → Apps → Default apps**, find the `.md` file type, and choose **Markdown Viewer**. Windows controls the final default-app selection.
 
-It renders the file in a clean Edge app window (no toolbar) using the exact same renderer, with no installation and no dependencies. If Windows SmartScreen asks about the downloaded `.cmd`: right-click it → **Properties** → **Unblock** → OK.
+The app also supports `.markdown`, `.mdown`, `.mkdn`, and `.mkd`. Launching the EXE without a file opens a file picker; opening a Markdown file with it displays that file directly. Local images referenced by a Markdown document are resolved relative to that document. Remote page resources are blocked.
+
+The Windows executable is built as a native AOT app, so it does not need a separate .NET installation. Microsoft Edge is used only as the rendering engine.
 
 ## Manual alternative
 
