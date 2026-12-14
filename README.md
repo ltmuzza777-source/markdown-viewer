@@ -28,6 +28,35 @@ markdown-viewer/
 └── README.md        This file
 ```
 
+## If macOS shows a "malware" warning
+
+Everything downloaded from the internet gets "quarantined" by macOS, and this app is not notarized (that requires a paid Apple developer account — and there is nothing to notarize: the app makes zero network connections). It is a false positive. Two clean ways around it:
+
+**Recommended — build locally, no warnings ever:** files created by `git clone` are not quarantined, so:
+
+```bash
+git clone https://github.com/ltmuzza777-source/markdown-viewer.git
+cd markdown-viewer
+open Install.command
+```
+
+**Alternative — unblock the downloaded DMG first:**
+
+```bash
+xattr -dr com.apple.quarantine ~/Downloads/Markdown.Viewer.dmg
+```
+
+then open it and run `Setup.command` as usual. (If it is already blocked: System Settings → Privacy & Security → "Open Anyway".)
+
+## Testing on Windows
+
+The macOS shell can't run on Windows, but the renderer is shared. In the `windows/` folder:
+
+1. Download the repo zip and unzip it.
+2. Drag any `.md` file onto **`windows/Markdown Viewer.cmd`**.
+
+It renders the file in a clean Edge app window (no toolbar) using the exact same renderer, with no installation and no dependencies. If Windows SmartScreen asks about the downloaded `.cmd`: right-click it → **Properties** → **Unblock** → OK.
+
 ## Manual alternative
 
 ```bash

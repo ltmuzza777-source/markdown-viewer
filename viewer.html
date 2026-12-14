@@ -441,6 +441,10 @@ body.scrolling::-webkit-scrollbar-thumb { background: var(--border); }
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(function () { document.body.classList.remove("scrolling"); }, 800);
   }, { passive: true });
+
+  // Used by non-app launchers (e.g. the Windows viewer) that embed the
+  // markdown directly into the page.
+  if (window.__md !== undefined) window.renderFromApp(window.__md);
 })();
 </script>
 </body>
