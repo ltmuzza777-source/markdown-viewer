@@ -10,13 +10,20 @@ final class DropWebView: WKWebView {
         registerForDraggedTypes([.fileURL])
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        .copy
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        let urls = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
-                    options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        let urls = (sender.draggingPasteboard.readObjects(
+            forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]
+        ) as? [URL]) ?? []
+
         let markdownURLs = urls.filter { Self.isMarkdown($0) }
         guard !markdownURLs.isEmpty else { return false }
         onFilesDropped?(markdownURLs)
@@ -24,74 +31,62 @@ final class DropWebView: WKWebView {
     }
 
     static func isMarkdown(_ url: URL) -> Bool {
-        ["md", "markdown", "mdown", "mkdn", "mkd"].contains(url.pathExtension.lowercased())
+        ["md", "markdown", "mdown", "mkdn", "mkd"]
+            .contains(url.pathExtension.lowercased())
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private var window: NSWindow!
-    private var webView: DropWebView!
+    private var webView: DropWebView?
     private var shellHTML: String?
     private var currentURL: URL?
     private var watcher: DispatchSourceFileSystemObject?
     private var reloadWork: DispatchWorkItem?
     private var pendingRender: String?
+    private var pendingOpenURL: URL?
     private var textScale: Double = 1.0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         textScale = UserDefaults.standard.object(forKey: "textScale") as? Double ?? 1.0
         setUpMenu()
         setUpWindow()
-        loadShell(baseURL: nil)
-        syncDarkMode()
-        DistributedNotificationCenter.default.addObserver(
-            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
-            object: nil, queue: .main) { [weak self] _ in self?.syncDarkMode() }
+        observeAppearanceChanges()
+        createWebViewWithOfflineRules()
         NSApp.activate(ignoringOtherApps: true)
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if webView == nil {
-            DispatchQueue.main.async { if let url = urls.first { self.openFile(url) } }
+        guard let url = urls.first(where: { DropWebView.isMarkdown($0) }) else { return }
+
+        guard webView != nil else {
+            pendingOpenURL = url
             return
         }
-        if let url = urls.first { openFile(url) }
+        openFile(url)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
 
     // MARK: - Setup
 
     private func setUpWindow() {
-        let config = WKWebViewConfiguration()
-        blockRemoteContent(in: config)
-
-        webView = DropWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 700), configuration: config)
-        webView.navigationDelegate = self
-        webView.onFilesDropped = { [weak self] urls in
-            if let url = urls.first { self?.openFile(url) }
-        }
-
-        let container = NSView(frame: webView.bounds)
-        container.addSubview(webView)
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            webView.topAnchor.constraint(equalTo: container.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-
-        window = NSWindow(contentRect: container.bounds,
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
-        window.contentView = container
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
         window.title = "Markdown Viewer"
         window.backgroundColor = .windowBackgroundColor
         window.setFrameAutosaveName("MarkdownViewerMainWindow")
+
         if UserDefaults.standard.object(forKey: "NSWindow Frame MarkdownViewerMainWindow") == nil {
             window.center()
         }
+        window.contentView = NSView(frame: window.contentRect(forFrameRect: window.frame))
         window.makeKeyAndOrderFront(nil)
 
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -103,16 +98,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         }
     }
 
-    // Hard offline guarantee: the embedded view may never load http(s) content,
-    // even if a document references remote images.
-    private func blockRemoteContent(in config: WKWebViewConfiguration) {
-        let encoded = """
+    private func observeAppearanceChanges() {
+        DistributedNotificationCenter.default.addObserver(
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.syncDarkMode()
+        }
+    }
+
+    // Compile and install the rule list BEFORE creating/loading the web view.
+    // This avoids a startup race where the first document could request remote
+    // images before the offline content blocker was attached.
+    private func createWebViewWithOfflineRules() {
+        let config = WKWebViewConfiguration()
+        let rules = """
         [{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}}]
         """
+
         WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "blockRemote", encodedContentRuleList: encoded) { list, _ in
-            if let list { config.userContentController.add(list) }
+            forIdentifier: "MarkdownViewerBlockRemote",
+            encodedContentRuleList: rules
+        ) { [weak self] list, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+
+                guard let list else {
+                    let detail = error?.localizedDescription ?? "Unknown WebKit error."
+                    self.showError(
+                        "Markdown Viewer couldn't initialise its offline renderer.\n\n" + detail
+                    )
+                    return
+                }
+
+                config.userContentController.add(list)
+                self.installWebView(using: config)
+            }
         }
+    }
+
+    private func installWebView(using config: WKWebViewConfiguration) {
+        let view = DropWebView(
+            frame: NSRect(x: 0, y: 0, width: 900, height: 700),
+            configuration: config
+        )
+        view.navigationDelegate = self
+        view.onFilesDropped = { [weak self] urls in
+            guard let url = urls.first else { return }
+            self?.openFile(url)
+        }
+
+        let container = NSView(frame: window.contentView?.bounds ?? .zero)
+        container.addSubview(view)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            view.topAnchor.constraint(equalTo: container.topAnchor),
+            view.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+
+        webView = view
+        window.contentView = container
+
+        if let url = pendingOpenURL {
+            pendingOpenURL = nil
+            openFile(url)
+        } else {
+            loadShell(baseURL: nil)
+        }
+        syncDarkMode()
     }
 
     private func setUpMenu() {
@@ -121,15 +177,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let appRoot = NSMenuItem()
         main.addItem(appRoot)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit Markdown Viewer",
-                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(
+            withTitle: "Quit Markdown Viewer",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        )
         appRoot.submenu = appMenu
 
         let fileRoot = NSMenuItem()
         main.addItem(fileRoot)
         let fileMenu = NSMenu(title: "File")
-        fileMenu.addItem(withTitle: "Open…",
-                         action: #selector(openPanel(_:)), keyEquivalent: "o")
+        fileMenu.addItem(
+            withTitle: "Open…",
+            action: #selector(openPanel(_:)),
+            keyEquivalent: "o"
+        )
         fileRoot.submenu = fileMenu
 
         let editRoot = NSMenuItem()
@@ -159,31 +221,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
            let html = try? String(contentsOf: url, encoding: .utf8) {
             shellHTML = html
         }
-        guard let html = shellHTML else { return }
-        _ = webView.loadHTMLString(html, baseURL: baseURL)
+
+        guard let html = shellHTML else {
+            showError("The built-in Markdown renderer is missing from the app.")
+            return
+        }
+        webView?.loadHTMLString(html, baseURL: baseURL)
     }
 
     private func openFile(_ url: URL) {
-        guard let data = try? Data(contentsOf: url) else { return }
-        currentURL = url.standardizedFileURL
-        window.title = currentURL?.lastPathComponent ?? "Markdown Viewer"
-        startWatcher()
-        pendingRender = jsonString(String(decoding: data, as: UTF8.self))
-        loadShell(baseURL: currentURL?.deletingLastPathComponent())
+        guard DropWebView.isMarkdown(url) else {
+            showError("Please choose a Markdown file (.md).")
+            return
+        }
+
+        do {
+            let data = try Data(contentsOf: url)
+            currentURL = url.standardizedFileURL
+            window.title = currentURL?.lastPathComponent ?? "Markdown Viewer"
+            startWatcher()
+            pendingRender = jsonString(String(decoding: data, as: UTF8.self))
+            loadShell(baseURL: currentURL?.deletingLastPathComponent())
+        } catch {
+            showError("Couldn't open the selected file.\n\n" + error.localizedDescription)
+        }
     }
 
     private func closeFile() {
         guard currentURL != nil else { return }
         currentURL = nil
         pendingRender = nil
+        reloadWork?.cancel()
+        reloadWork = nil
         watcher?.cancel()
         watcher = nil
         window.title = "Markdown Viewer"
-        webView.evaluateJavaScript("renderFromApp(null)", completionHandler: nil)
+        webView?.evaluateJavaScript("renderFromApp(null)", completionHandler: nil)
     }
 
-    private func jsonString(_ s: String) -> String {
-        String(data: try! JSONEncoder().encode(s), encoding: .utf8)!
+    private func jsonString(_ string: String) -> String {
+        let data = (try? JSONEncoder().encode(string)) ?? Data("\"\"".utf8)
+        return String(decoding: data, as: UTF8.self)
     }
 
     @objc private func openPanel(_ sender: Any?) {
@@ -192,52 +270,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.directoryURL = currentURL?.deletingLastPathComponent()
+
         if #available(macOS 11.0, *) {
             panel.allowedContentTypes = [UTType("net.daringfireball.markdown")].compactMap { $0 }
         } else {
             panel.allowedFileTypes = ["md", "markdown", "mdown", "mkdn", "mkd"]
         }
+
         if panel.runModal() == .OK, let url = panel.url {
             openFile(url)
         }
     }
 
-    @objc private func closeFileAction(_ sender: Any?) { closeFile() }
+    private func showError(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "Markdown Viewer"
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
 
     // MARK: - Auto reload
 
     private func startWatcher() {
         watcher?.cancel()
         watcher = nil
+
         guard let url = currentURL else { return }
-        let fd = open(url.path, O_EVTONLY)
-        guard fd >= 0 else { return }
+        let descriptor = open(url.path, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+
         let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd,
+            fileDescriptor: descriptor,
             eventMask: [.write, .extend, .delete, .rename, .link],
-            queue: .main)
-        source.setEventHandler { [weak self] in self?.scheduleReload() }
-        source.setCancelHandler { close(fd) }
+            queue: .main
+        )
+        source.setEventHandler { [weak self] in
+            self?.scheduleReload()
+        }
+        source.setCancelHandler {
+            close(descriptor)
+        }
         source.resume()
         watcher = source
     }
 
     private func scheduleReload() {
         reloadWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.reloadFromDisk() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+        let work = DispatchWorkItem { [weak self] in
+            self?.reloadFromDisk()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
         reloadWork = work
     }
 
     private func reloadFromDisk() {
         guard let url = currentURL else { return }
+
         guard let data = try? Data(contentsOf: url) else {
+            // The file may have been atomically replaced by the editor.
+            // Re-open the watcher so future saves are still detected.
             startWatcher()
             return
         }
+
         startWatcher()
-        webView.evaluateJavaScript("renderFromApp(\(jsonString(String(decoding: data, as: UTF8.self))))",
-                                   completionHandler: nil)
+        let markdown = String(decoding: data, as: UTF8.self)
+        webView?.evaluateJavaScript(
+            "renderFromApp(\(jsonString(markdown)))",
+            completionHandler: nil
+        )
     }
 
     // MARK: - Text size
@@ -264,20 +367,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         syncDarkMode()
         webView.evaluateJavaScript("setTextScale(\(textScale))", completionHandler: nil)
-        if let js = pendingRender {
+
+        if let javascript = pendingRender {
             pendingRender = nil
-            webView.evaluateJavaScript("renderFromApp(\(js))", completionHandler: nil)
+            webView.evaluateJavaScript("renderFromApp(\(javascript))", completionHandler: nil)
         }
     }
 
-    func webView(_ webView: WKWebView,
-                 decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
-            NSWorkspace.shared.open(url)
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
             decisionHandler(.cancel)
             return
         }
+
+        let scheme = url.scheme?.lowercased() ?? ""
+
+        if navigationAction.navigationType == .linkActivated {
+            if scheme == "http" || scheme == "https" || scheme == "mailto" {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+
+            if url.isFileURL, DropWebView.isMarkdown(url) {
+                openFile(url)
+                decisionHandler(.cancel)
+                return
+            }
+
+            if scheme != "file" {
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
+        // Never let the embedded view navigate to remote content, including
+        // redirects or script-triggered top-level navigations.
+        if scheme == "http" || scheme == "https" {
+            decisionHandler(.cancel)
+            return
+        }
+
         decisionHandler(.allow)
     }
 }
