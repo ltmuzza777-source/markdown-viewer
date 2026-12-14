@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using System.Text.Encodings.Web;
 using Microsoft.Win32;
 
 namespace MarkdownViewer;
@@ -148,10 +147,8 @@ internal static class Program
             StringComparison.OrdinalIgnoreCase);
 
         var markdown = File.ReadAllText(markdownPath, Encoding.UTF8);
-        var json = JsonSerializer.Serialize(markdown, new JsonSerializerOptions
-        {
-            Encoder = JavaScriptEncoder.Default
-        });
+        // Use source-generated JSON metadata: Native AOT disables reflection-based serialization.
+        var json = JsonSerializer.Serialize(markdown, MarkdownJsonContext.Default.String);
 
         var scriptStart = html.IndexOf("<script>", StringComparison.OrdinalIgnoreCase);
         if (scriptStart < 0)
@@ -288,4 +285,10 @@ internal static class Program
 
     [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]
     private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+}
+
+
+[JsonSerializable(typeof(string))]
+internal partial class MarkdownJsonContext : JsonSerializerContext
+{
 }
