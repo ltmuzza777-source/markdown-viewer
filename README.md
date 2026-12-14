@@ -1,52 +1,38 @@
-# Markdown Viewer (macOS, offline)
+# Markdown Viewer
 
-A minimalist, local-only Markdown viewer. No network access, no analytics, no accounts, no bundled frameworks — the renderer is one plain HTML/CSS/JS file inside a tiny native Swift shell.
+A minimal, local-first Markdown viewer for macOS and Windows. Both versions share the same plain HTML/CSS/JavaScript renderer. The macOS version is a native Swift app; the Windows version is a compact standalone executable.
 
-## One-click install (automatic)
+## macOS
 
-1. Download the zip of this repo (**Code → Download ZIP**) and unzip it.
-2. Open the `markdown-viewer-main` folder.
-3. Double-click **`Install.command`**.
-   - If macOS warns about an unidentified developer: right-click `Install.command` → **Open** → **Open** (only needed the first time).
-   - If the Xcode Command Line Tools aren't installed yet, a system dialog appears — click **Install** and wait; the script continues on its own.
+### Install from the DMG
 
-That's everything. The setup builds `Markdown Viewer.app` **in the folder you double-clicked it in** (e.g. your Desktop) and registers it with macOS so it appears in "Open with". It never moves anything and never changes your system file associations.
+1. Download **`Markdown.Viewer.dmg`** from the [latest release](https://github.com/ltmuzza777-source/markdown-viewer/releases/latest).
+2. Open the DMG.
+3. Double-click **`Setup.command`** and follow the prompts. It copies the ready-built app to your Desktop and registers it with macOS.
+4. To make it the default for Markdown files: right-click a `.md` file → **Get Info** → **Open with** → **Markdown Viewer** → **Change All…**.
+5. You can move the app from your Desktop into `/Applications` afterwards.
 
-Optional:
-- Keep the app on the Desktop, or drag it anywhere you like (including `/Applications`).
-- To make it the default for `.md` files: right-click a `.md` file → **Get Info** → **Open with** → **Markdown Viewer** → **Change All…**
-- Or just drag a `.md` file onto the app.
+The DMG contains a universal app for both Apple Silicon and Intel Macs. It requires macOS 11 or later on Apple Silicon, or macOS 10.15 or later on Intel.
 
-## Files
+### Build from source
 
-```
-markdown-viewer/
-├── Install.command  Double-click setup (builds the app in place, registers it)
-├── main.swift       Native app shell (window, file opening, watching, shortcuts)
-├── viewer.html      The entire UI + markdown renderer + syntax highlighter
-├── build.sh         Builder used by the installer (also runnable by hand)
-└── README.md        This file
-```
+1. Download the repository (**Code → Download ZIP**) and unzip it.
+2. Double-click **`Install.command`**.
+3. If the Xcode Command Line Tools are not installed, macOS will offer to install them. The installer waits for the tools and then builds the app next to the script.
 
-## If macOS shows a "malware" warning
+The installer never deletes an existing copy from `/Applications` and never changes your default file associations. To set the default app, use **Get Info → Open with → Change All…** as above.
 
-Everything downloaded from the internet gets "quarantined" by macOS, and this app is not notarized (that requires a paid Apple developer account — and there is nothing to notarize: the app makes zero network connections). It is a false positive. Two clean ways around it:
+### If macOS shows a Gatekeeper warning
 
-**Recommended — build locally, no warnings ever:** files created by `git clone` are not quarantined, so:
+The app is not signed with an Apple Developer ID or notarized. macOS may therefore ask you to confirm that you want to open it. Only use the app from this project's official GitHub release or build it yourself from the source.
 
-```bash
-git clone https://github.com/ltmuzza777-source/markdown-viewer.git
-cd markdown-viewer
-open Install.command
-```
-
-**Alternative — unblock the downloaded DMG first:**
+If you prefer to remove the download quarantine before opening the DMG, run:
 
 ```bash
 xattr -dr com.apple.quarantine ~/Downloads/Markdown.Viewer.dmg
 ```
 
-then open it and run `Setup.command` as usual. (If it is already blocked: System Settings → Privacy & Security → "Open Anyway".)
+Otherwise, use **System Settings → Privacy & Security → Open Anyway** when macOS offers that option.
 
 ## Windows app
 
