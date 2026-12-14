@@ -2,6 +2,15 @@ name: Build DMG
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "main.swift"
+      - "viewer.html"
+      - "build.sh"
+      - "make-dmg.sh"
+      - "Setup.command"
+      - ".github/workflows/build-dmg.yml"
 
 permissions:
   contents: write
