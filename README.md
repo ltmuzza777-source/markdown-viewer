@@ -50,9 +50,9 @@ then open it and run `Setup.command` as usual. (If it is already blocked: System
 
 ## Windows app
 
-The Windows version is a small standalone **`Markdown Viewer.exe`**. It reuses the same HTML renderer as macOS and opens it in an app-style Microsoft Edge window. It does not bundle Electron, WebView2, .NET, or a browser runtime; Microsoft Edge must be installed.
+The Windows version is a small standalone **`Markdown.Viewer.exe`**. It reuses the same HTML renderer as macOS and opens it in an app-style Microsoft Edge window. It does not bundle Electron, WebView2, .NET, or a browser runtime; Microsoft Edge must be installed.
 
-1. Download **`Markdown Viewer.exe`** from the [latest release](https://github.com/ltmuzza777-source/markdown-viewer/releases/latest).
+1. Download **`Markdown.Viewer.exe`** from the [latest release](https://github.com/ltmuzza777-source/markdown-viewer/releases/latest).
 2. Put it somewhere you intend to keep it before running it. Windows remembers the executable's location for file associations.
 3. Run it once. It registers Markdown Viewer for the current Windows user and opens a native file picker.
 4. To make it the default, open **Settings → Apps → Default apps**, find the `.md` file type, and choose **Markdown Viewer**. Windows controls the final default-app selection.
