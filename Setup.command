@@ -1,12 +1,12 @@
 #!/bin/bash
-# Double-click this INSIDE the mounted "Markdown Viewer" disk image.
-# Copies the ready-built app to your Desktop and registers it with macOS.
-# No Xcode tools, no admin rights, no file-association changes.
-set -u
+# Copy the ready-built app from the mounted disk image to the Desktop.
+# No Xcode tools, administrator access, or automatic file-association changes.
+set -euo pipefail
 cd "$(dirname "$0")"
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-DEST="$HOME/Desktop"
+DEST="$HOME/Desktop/Markdown Viewer.app"
+STAGED="$HOME/Desktop/.Markdown Viewer.app.new.$$"
 
 if [ ! -d "Markdown Viewer.app" ]; then
   echo "Markdown Viewer.app was not found next to this script."
@@ -18,24 +18,32 @@ echo ""
 echo "  Markdown Viewer - setup"
 echo "  -----------------------"
 echo ""
-
 echo "==> Copying Markdown Viewer.app to your Desktop..."
-if [ -e "$DEST/Markdown Viewer.app" ]; then
-  rm -rf "$DEST/Markdown Viewer.app" 2>/dev/null || true
+
+rm -rf "$STAGED"
+if ! ditto "Markdown Viewer.app" "$STAGED"; then
+  rm -rf "$STAGED"
+  echo "The app could not be copied. Your existing app was not changed."
+  read -n 1 -s -r -p "Press any key to close..."
+  exit 1
 fi
-cp -R "Markdown Viewer.app" "$DEST/"
+
+# Only replace the existing copy after the new app has copied successfully.
+if [ -e "$DEST" ]; then
+  rm -rf "$DEST"
+fi
+mv "$STAGED" "$DEST"
 
 echo "==> Registering with macOS..."
-"$LSREGISTER" -f "$DEST/Markdown Viewer.app"
+"$LSREGISTER" -f "$DEST"
 
 echo ""
 echo "  All done - 'Markdown Viewer.app' is on your Desktop."
 echo ""
-echo "  Optional:"
-echo "   - To open .md files with it: right-click a .md file > Get Info >"
-echo "     Open with: Markdown Viewer > Change All..."
-echo "   - If macOS asks about an unidentified developer on first launch:"
-echo "     right-click the app > Open > Open. (It is not notarized because"
-echo "     it makes zero network connections and collects nothing.)"
+echo "  To open .md files with it:"
+echo "   - Right-click a .md file > Get Info."
+echo "   - Under Open with, choose Markdown Viewer > Change All..."
+echo ""
+echo "  You can also drag the app into /Applications."
 echo ""
 read -n 1 -s -r -p "Press any key to close this window..."
