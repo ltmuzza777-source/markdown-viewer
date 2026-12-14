@@ -2,35 +2,36 @@
 
 A minimalist, local-only Markdown viewer. No network access, no analytics, no accounts, no bundled frameworks — the renderer is one plain HTML/CSS/JS file inside a tiny native Swift shell.
 
+## One-click install (automatic)
+
+1. Download the zip of this repo (**Code → Download ZIP**) and unzip it.
+2. Open the `markdown-viewer-main` folder.
+3. Double-click **`Install.command`**.
+   - If macOS warns about an unidentified developer: right-click `Install.command` → **Open** → **Open** (only needed the first time).
+   - If the Xcode Command Line Tools aren't installed yet, a system dialog appears — click **Install** and wait; the script continues on its own.
+
+That's everything. The installer builds `Markdown Viewer.app`, puts it in `/Applications`, registers it with macOS, and sets it as the default app for `.md` files. Double-clicking any `.md` file now opens it.
+
 ## Files
 
 ```
 markdown-viewer/
-├── main.swift    Native app shell (window, file opening, watching, shortcuts)
-├── viewer.html   The entire UI + markdown renderer + syntax highlighter
-├── build.sh      One-command builder (creates "Markdown Viewer.app")
-└── README.md     This file
+├── Install.command  Double-click installer (build + install + set as default)
+├── main.swift       Native app shell (window, file opening, watching, shortcuts)
+├── viewer.html      The entire UI + markdown renderer + syntax highlighter
+├── build.sh         Builder used by the installer (also runnable by hand)
+└── README.md        This file
 ```
 
-## Build (one time, ~10 seconds)
-
-Requires macOS 10.15+ and the Xcode Command Line Tools (free, no Xcode needed):
+## Manual alternative
 
 ```bash
 xcode-select --install     # skip if you already have swiftc
 cd markdown-viewer
-./build.sh
+./build.sh                 # produces "Markdown Viewer.app"
 ```
 
-This produces `Markdown Viewer.app` and registers it with macOS.
-
-## Install
-
-1. Drag `Markdown Viewer.app` into `/Applications`.
-2. Set it as the default app for `.md` files:
-   - Right-click any `.md` file in Finder → **Get Info**.
-   - Under **Open with**, choose **Markdown Viewer**.
-   - Click **Change All…** so every `.md` file opens with it.
+Then drag `Markdown Viewer.app` into `/Applications`, right-click any `.md` file → **Get Info** → **Open with** → **Markdown Viewer** → **Change All…**.
 
 ## Use
 
