@@ -1,0 +1,29 @@
+name: Build DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build app and pack DMG
+        run: ./make-dmg.sh
+
+      - name: Publish release with DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload latest "Markdown Viewer.dmg" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create latest "Markdown Viewer.dmg" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Markdown Viewer" \
+              --notes "Download, open the DMG, double-click Setup.command. The app is built automatically on macOS - no Xcode tools needed on your Mac."
+          fi
