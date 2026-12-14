@@ -1,15 +1,16 @@
 #!/bin/bash
-# Double-click installer for Markdown Viewer.
-# Builds the app, installs it into /Applications, and makes it the
-# default app for .md files. No sudo required for admin users.
+# Double-click setup for Markdown Viewer.
+# Builds "Markdown Viewer.app" next to this script and registers it with
+# macOS so it appears in "Open with". It does NOT move anything, does NOT
+# touch system file associations, and needs no admin rights.
 set -u
 cd "$(dirname "$0")"
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 echo ""
-echo "  Markdown Viewer - installer"
-echo "  ---------------------------"
+echo "  Markdown Viewer - setup"
+echo "  -----------------------"
 echo ""
 
 if ! command -v swiftc >/dev/null 2>&1; then
@@ -35,24 +36,21 @@ if ! ./build.sh; then
   exit 1
 fi
 
-echo "==> Installing to /Applications..."
+# Remove a stale copy only if it already exists in /Applications from an
+# earlier run; the freshly built app stays right here.
 if [ -e "/Applications/Markdown Viewer.app" ]; then
   rm -rf "/Applications/Markdown Viewer.app" 2>/dev/null || true
 fi
-if mv "Markdown Viewer.app" /Applications/ 2>/dev/null; then
-  DEST="/Applications/Markdown Viewer.app"
-else
-  echo "    Could not move it automatically - please drag 'Markdown Viewer.app'"
-  echo "    into /Applications manually, then press any key to continue."
-  read -n 1 -s -r
-  DEST="/Applications/Markdown Viewer.app"
-fi
 
-"$LSREGISTER" -f "$DEST"
+"$LSREGISTER" -f "$PWD/Markdown Viewer.app"
 
 echo ""
-echo "  All done - Markdown Viewer is installed."
-echo "  To open .md files with it: right-click a .md file > Get Info >"
-echo "  Open with: Markdown Viewer > Change All..."
+echo "  All done - 'Markdown Viewer.app' is in this folder."
+echo ""
+echo "  Optional:"
+echo "   - Keep it on your Desktop, or drag it wherever you like."
+echo "   - To open .md files with it: right-click a .md file > Get Info >"
+echo "     Open with: Markdown Viewer > Change All..."
+echo "   - Or just drag a .md file onto the app."
 echo ""
 read -n 1 -s -r -p "Press any key to close this window..."
