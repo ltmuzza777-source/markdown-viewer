@@ -9,7 +9,17 @@ DEST="$HOME/Desktop/Markdown Viewer.app"
 STAGED="$HOME/Desktop/.Markdown Viewer.app.new.$$"
 
 if [ ! -d "Markdown Viewer.app" ]; then
-  echo "Markdown Viewer.app was not found next to this script."
+  # If this script was launched from the source ZIP rather than the mounted
+  # DMG, use the source installer, which builds the app first.
+  if [ -f "Install.command" ] && [ -f "build.sh" ] && [ -f "main.swift" ]; then
+    echo "The prebuilt app is not beside this script."
+    echo "It looks like you launched Setup.command from the source ZIP."
+    echo "Starting the source installer instead..."
+    exec ./Install.command
+  fi
+
+  echo "Markdown Viewer.app was not found."
+  echo "Open the downloaded DMG and run Setup.command from inside it."
   read -n 1 -s -r -p "Press any key to close..."
   exit 1
 fi
