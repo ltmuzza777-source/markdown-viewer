@@ -86,7 +86,7 @@ cp viewer.html "$APP/Contents/Resources/viewer.html"
 codesign --force --sign - "$APP"
 
 # Verify both processor architectures are present before replacing the old app.
-lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/$EXEC_NAME"
+lipo "$APP/Contents/MacOS/$EXEC_NAME" -verify_arch arm64 x86_64
 
 OLD_BUNDLE="$BUILD_ROOT/previous.app"
 if [ -e "$BUNDLE" ]; then
