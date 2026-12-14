@@ -40,4 +40,5 @@ jobs:
               --repo "$env:GITHUB_REPOSITORY" `
               --title "Markdown Viewer" `
               --notes "Windows: download Markdown Viewer.exe, run it once, then choose it under Settings > Apps > Default apps for .md files. macOS: download the DMG."
-          }\n          gh release edit latest --repo "$env:GITHUB_REPOSITORY" --title "Markdown Viewer" --notes "Windows: download Markdown.Viewer.exe, run it once, then assign .md to Markdown Viewer in Settings > Apps > Default apps. macOS: download Markdown.Viewer.dmg, open it, and run Setup.command."
+          }
+          gh release edit latest --repo "$env:GITHUB_REPOSITORY" --title "Markdown Viewer" --notes "Windows: download Markdown.Viewer.exe, run it once, then assign .md to Markdown Viewer in Settings > Apps > Default apps. macOS: download Markdown.Viewer.dmg, open it, and run Setup.command."
