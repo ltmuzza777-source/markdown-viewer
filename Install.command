@@ -50,26 +50,9 @@ fi
 
 "$LSREGISTER" -f "$DEST"
 
-echo "==> Setting Markdown Viewer as the default app for .md files..."
-osascript -l JavaScript -e '
-ObjC.import("CoreServices");
-$.LSSetDefaultRoleHandlerForContentType($("net.daringfireball.markdown"), 4294967295, $("com.local.markdownviewer"));
-' >/dev/null 2>&1
-
-handler="$(osascript -l JavaScript -e '
-ObjC.import("CoreServices");
-ObjC.unwrap($.LSCopyDefaultRoleHandlerForContentType($("net.daringfireball.markdown"), 4294967295));
-' 2>/dev/null || true)"
-
-if [ "$handler" = "com.local.markdownviewer" ]; then
-  echo "    Done - double-clicking any .md file now opens Markdown Viewer."
-else
-  echo "    macOS would not set the default automatically."
-  echo "    One manual step: right-click any .md file > Get Info >"
-  echo "    Open with: Markdown Viewer > Change All..."
-fi
-
 echo ""
-echo "  All done - Markdown Viewer is installed and ready."
+echo "  All done - Markdown Viewer is installed."
+echo "  To open .md files with it: right-click a .md file > Get Info >"
+echo "  Open with: Markdown Viewer > Change All..."
 echo ""
 read -n 1 -s -r -p "Press any key to close this window..."

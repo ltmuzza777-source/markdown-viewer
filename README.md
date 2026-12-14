@@ -10,13 +10,15 @@ A minimalist, local-only Markdown viewer. No network access, no analytics, no ac
    - If macOS warns about an unidentified developer: right-click `Install.command` → **Open** → **Open** (only needed the first time).
    - If the Xcode Command Line Tools aren't installed yet, a system dialog appears — click **Install** and wait; the script continues on its own.
 
-That's everything. The installer builds `Markdown Viewer.app`, puts it in `/Applications`, registers it with macOS, and sets it as the default app for `.md` files. Double-clicking any `.md` file now opens it.
+That's everything. The installer builds `Markdown Viewer.app`, puts it in `/Applications`, and registers it with macOS. It deliberately does **not** change your system file associations.
+
+To open `.md` files with it whenever you choose: right-click a `.md` file → **Get Info** → **Open with** → **Markdown Viewer** → **Change All…** (or just drag a file onto the app, or press ⌘O inside it).
 
 ## Files
 
 ```
 markdown-viewer/
-├── Install.command  Double-click installer (build + install + set as default)
+├── Install.command  Double-click installer (build + install to /Applications)
 ├── main.swift       Native app shell (window, file opening, watching, shortcuts)
 ├── viewer.html      The entire UI + markdown renderer + syntax highlighter
 ├── build.sh         Builder used by the installer (also runnable by hand)
