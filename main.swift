@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private func openFile(_ url: URL) {
         guard let data = try? Data(contentsOf: url) else { return }
         currentURL = url.standardizedFileURL
-        window.title = currentURL.lastPathComponent
+        window.title = currentURL?.lastPathComponent ?? "Markdown Viewer"
         startWatcher()
         pendingRender = jsonString(String(decoding: data, as: UTF8.self))
         loadShell(baseURL: currentURL?.deletingLastPathComponent())
