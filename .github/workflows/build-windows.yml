@@ -1,0 +1,43 @@
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "viewer.html"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish standalone Windows executable
+        run: |
+          dotnet publish windows/MarkdownViewer.csproj -c Release -r win-x64 -o dist/windows
+          Copy-Item dist/windows/MarkdownViewer.exe "dist/Markdown Viewer.exe"
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          if (gh release view latest --repo "$env:GITHUB_REPOSITORY" 2>$null) {
+            gh release upload latest "dist/Markdown Viewer.exe" --repo "$env:GITHUB_REPOSITORY" --clobber
+          } else {
+            gh release create latest "dist/Markdown Viewer.exe" `
+              --repo "$env:GITHUB_REPOSITORY" `
+              --title "Markdown Viewer" `
+              --notes "Windows: download Markdown Viewer.exe, run it once, then choose it under Settings > Apps > Default apps for .md files. macOS: download the DMG."
+          }
