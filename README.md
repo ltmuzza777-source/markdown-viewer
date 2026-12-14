@@ -55,9 +55,11 @@ The Windows version is a small standalone **`Markdown.Viewer.exe`**. It reuses t
 1. Download **`Markdown.Viewer.exe`** from the [latest release](https://github.com/ltmuzza777-source/markdown-viewer/releases/latest).
 2. Put it somewhere you intend to keep it before running it. Windows remembers the executable's location for file associations.
 3. Run it once. It registers Markdown Viewer for the current Windows user and opens a native file picker.
-4. To make it the default, open **Settings → Apps → Default apps**, find the `.md` file type, and choose **Markdown Viewer**. Windows controls the final default-app selection.
+4. To make it the default, press **Win+R** and enter `ms-settings:defaultapps?registeredAppUser=Markdown%20Viewer`. In Settings, assign `.md` to **Markdown Viewer**. You can also find it under **Settings → Apps → Default apps**. Windows controls the final default-app selection.
 
 The app also supports `.markdown`, `.mdown`, `.mkdn`, and `.mkd`. Launching the EXE without a file opens a file picker; opening a Markdown file with it displays that file directly. Local images referenced by a Markdown document are resolved relative to that document. Remote page resources are blocked.
+
+The executable is currently unsigned, so Windows SmartScreen may show a warning on first launch. Only run it when it came from this project's official GitHub release.
 
 The Windows executable is built as a native AOT app, so it does not need a separate .NET installation. Microsoft Edge is used only as the rendering engine.
 
